@@ -1,0 +1,205 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Private donor or company profile settings for the signed-in account.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Firebase Auth UID of the user." },
+        "displayName": { "type": "string", "description": "Public display name for receipts." },
+        "accountType": {
+          "type": "string",
+          "enum": ["INDIVIDUAL", "COMPANY"],
+          "description": "Whether the user donates as an individual or private company."
+        },
+        "companyName": { "type": "string", "description": "Optional registered company name." },
+        "csrRegNumber": { "type": "string", "description": "Optional corporate CSR or tax registration reference." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server creation timestamp." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server update timestamp." }
+      },
+      "required": ["userId", "displayName", "accountType", "createdAt", "updatedAt"]
+    },
+    "AdminRecord": {
+      "title": "AdminRecord",
+      "description": "Authorized field admin registry entry.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "description": "Authorized admin UID." },
+        "label": { "type": "string", "description": "Field officer label or title." },
+        "grantedBy": { "type": "string", "description": "UID of granting admin." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server creation timestamp." }
+      },
+      "required": ["uid", "label", "grantedBy", "createdAt"]
+    },
+    "Donation": {
+      "title": "Donation",
+      "description": "Immutable financial inflow record from an individual or private company.",
+      "type": "object",
+      "properties": {
+        "donorId": { "type": "string", "description": "Authenticated donor UID." },
+        "donorDisplayName": { "type": "string", "description": "Non-PII donor or organization display name." },
+        "donorType": {
+          "type": "string",
+          "enum": ["INDIVIDUAL", "COMPANY"],
+          "description": "Individual or Company contributor classification."
+        },
+        "companyName": { "type": "string", "description": "Optional private company name for CSR tracking." },
+        "amountRupees": { "type": "integer", "description": "Donation amount in whole INR." },
+        "treesFunded": { "type": "integer", "description": "Estimated number of trees funded by this donation." },
+        "paymentMethod": {
+          "type": "string",
+          "enum": ["UPI", "NEFT_RTGS", "CORPORATE_CSR", "CARD"],
+          "description": "Payment rail used for the donation."
+        },
+        "transactionId": { "type": "string", "description": "Unique verifiable payment transaction ID." },
+        "campaignTitle": { "type": "string", "description": "Target plantation initiative or general fund." },
+        "note": { "type": "string", "description": "Optional donor dedication note." },
+        "visibility": {
+          "type": "string",
+          "enum": ["PUBLIC"],
+          "description": "Public transparency ledger marker."
+        },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp of donation." }
+      },
+      "required": [
+        "donorId",
+        "donorDisplayName",
+        "donorType",
+        "amountRupees",
+        "treesFunded",
+        "paymentMethod",
+        "transactionId",
+        "campaignTitle",
+        "visibility",
+        "createdAt"
+      ]
+    },
+    "PlantationDrive": {
+      "title": "PlantationDrive",
+      "description": "Tree plantation batch with sapling purchase and planted tree photo proof.",
+      "type": "object",
+      "properties": {
+        "adminId": { "type": "string", "description": "UID of admin who created the drive." },
+        "adminName": { "type": "string", "description": "Field officer name." },
+        "driveTitle": { "type": "string", "description": "Name of the plantation batch or plot." },
+        "speciesName": { "type": "string", "description": "Native tree species planted." },
+        "siteLocation": { "type": "string", "description": "Geographic plot or watershed location." },
+        "saplingsCount": { "type": "integer", "description": "Number of saplings procured." },
+        "treesPlantedCount": { "type": "integer", "description": "Number of saplings planted and verified." },
+        "status": {
+          "type": "string",
+          "enum": ["SAPLINGS_PURCHASED", "PLANTED_AND_VERIFIED"],
+          "description": "Lifecycle stage of the plantation drive."
+        },
+        "saplingPhotoData": { "type": "string", "description": "Photo proof reference or compressed base64 JPEG of purchased saplings." },
+        "plantedPhotoData": { "type": "string", "description": "Optional photo proof of planted trees in soil." },
+        "totalAllocatedRupees": { "type": "integer", "description": "Sum of verified expenses allocated to this drive." },
+        "verificationCount": { "type": "integer", "description": "Number of donor community proof verifications." },
+        "visibility": { "type": "string", "enum": ["PUBLIC"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "adminId",
+        "adminName",
+        "driveTitle",
+        "speciesName",
+        "siteLocation",
+        "saplingsCount",
+        "treesPlantedCount",
+        "status",
+        "saplingPhotoData",
+        "totalAllocatedRupees",
+        "verificationCount",
+        "visibility",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "Expense": {
+      "title": "Expense",
+      "description": "Immutable QR-verified institutional expense record with mandatory purpose and receipt proof.",
+      "type": "object",
+      "properties": {
+        "adminId": { "type": "string" },
+        "adminName": { "type": "string" },
+        "plantationId": { "type": "string", "description": "Linked PlantationDrive document ID." },
+        "driveTitle": { "type": "string" },
+        "amountRupees": { "type": "integer" },
+        "purposeCategory": {
+          "type": "string",
+          "enum": ["SAPLING_PURCHASE", "SOIL_AND_COMPOST", "IRRIGATION_SETUP", "PLANTING_CONTRACTOR", "TREE_GUARDS"]
+        },
+        "purposeDescription": { "type": "string" },
+        "vendorName": { "type": "string" },
+        "payeeCategory": {
+          "type": "string",
+          "enum": ["REGISTERED_NURSERY", "FORESTRY_SUPPLIER", "MUNICIPAL_TRUST", "PLANTATION_COOP"]
+        },
+        "qrPayload": { "type": "string", "description": "Scanned merchant QR code payload." },
+        "qrVerified": { "type": "boolean", "description": "Confirms QR scan completed prior to payment." },
+        "billNumber": { "type": "string" },
+        "receiptPhotoData": { "type": "string" },
+        "visibility": { "type": "string", "enum": ["PUBLIC"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "adminId",
+        "adminName",
+        "plantationId",
+        "driveTitle",
+        "amountRupees",
+        "purposeCategory",
+        "purposeDescription",
+        "vendorName",
+        "payeeCategory",
+        "qrPayload",
+        "qrVerified",
+        "billNumber",
+        "receiptPhotoData",
+        "visibility",
+        "createdAt"
+      ]
+    },
+    "VerificationStamp": {
+      "title": "VerificationStamp",
+      "description": "Donor audit confirmation on a planted tree photo batch.",
+      "type": "object",
+      "properties": {
+        "plantationId": { "type": "string" },
+        "donorId": { "type": "string" },
+        "donorName": { "type": "string" },
+        "comment": { "type": "string" },
+        "visibility": { "type": "string", "enum": ["PUBLIC"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["plantationId", "donorId", "donorName", "comment", "visibility", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private donor/company account profile scoped to owner."
+    },
+    "/admins/{adminUid}": {
+      "schema": { "$ref": "#/entities/AdminRecord" },
+      "description": "Authorized field admin registry."
+    },
+    "/donations/{donationId}": {
+      "schema": { "$ref": "#/entities/Donation" },
+      "description": "Immutable transparent ledger of individual and corporate donations."
+    },
+    "/plantations/{plantationId}": {
+      "schema": { "$ref": "#/entities/PlantationDrive" },
+      "description": "Publicly auditable tree plantation drives with sapling and planted photo proof."
+    },
+    "/expenses/{expenseId}": {
+      "schema": { "$ref": "#/entities/Expense" },
+      "description": "Immutable QR-verified institutional expense ledger."
+    },
+    "/verifications/{verificationId}": {
+      "schema": { "$ref": "#/entities/VerificationStamp" },
+      "description": "Donor photo-proof verification records."
+    }
+  }
+}

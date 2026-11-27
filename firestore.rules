@@ -1,0 +1,214 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Primitive Helpers ---
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isAdmin() {
+      return isSignedIn() && (
+        (('email' in request.auth.token) &&
+         ('email_verified' in request.auth.token) &&
+         request.auth.token.email == 'rohithchand1509@gmail.com' &&
+         request.auth.token.email_verified == true) ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    // --- Entity Validation Blueprints ---
+    function isValidUserProfile(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.displayName is string && data.displayName.size() >= 2 && data.displayName.size() <= 80 &&
+             data.accountType in ['INDIVIDUAL', 'COMPANY'] &&
+             (!('companyName' in data) || (data.companyName is string && data.companyName.size() <= 100)) &&
+             (!('csrRegNumber' in data) || (data.csrRegNumber is string && data.csrRegNumber.size() <= 40)) &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidAdminRecord(data, adminUid) {
+      return data.uid == adminUid &&
+             data.label is string && data.label.size() >= 2 && data.label.size() <= 80 &&
+             data.grantedBy is string && data.grantedBy.size() >= 1 && data.grantedBy.size() <= 128 &&
+             data.createdAt is timestamp && data.createdAt <= request.time;
+    }
+
+    function isValidDonation(data) {
+      return data.donorId is string && data.donorId.size() >= 1 && data.donorId.size() <= 128 &&
+             data.donorDisplayName is string && data.donorDisplayName.size() >= 2 && data.donorDisplayName.size() <= 80 &&
+             data.donorType in ['INDIVIDUAL', 'COMPANY'] &&
+             (!('companyName' in data) || (data.companyName is string && data.companyName.size() >= 1 && data.companyName.size() <= 100)) &&
+             data.amountRupees is int && data.amountRupees >= 1 && data.amountRupees <= 100000000 &&
+             data.treesFunded is int && data.treesFunded >= 1 && data.treesFunded <= 1000000 &&
+             data.paymentMethod in ['UPI', 'NEFT_RTGS', 'CORPORATE_CSR', 'CARD'] &&
+             data.transactionId is string && data.transactionId.size() >= 8 && data.transactionId.size() <= 64 &&
+             data.campaignTitle is string && data.campaignTitle.size() >= 3 && data.campaignTitle.size() <= 100 &&
+             (!('note' in data) || (data.note is string && data.note.size() <= 200)) &&
+             data.visibility == 'PUBLIC' &&
+             data.createdAt is timestamp && data.createdAt <= request.time;
+    }
+
+    function isValidPlantation(data) {
+      return data.adminId is string && data.adminId.size() >= 1 && data.adminId.size() <= 128 &&
+             data.adminName is string && data.adminName.size() >= 2 && data.adminName.size() <= 80 &&
+             data.driveTitle is string && data.driveTitle.size() >= 3 && data.driveTitle.size() <= 100 &&
+             data.speciesName is string && data.speciesName.size() >= 2 && data.speciesName.size() <= 80 &&
+             data.siteLocation is string && data.siteLocation.size() >= 3 && data.siteLocation.size() <= 120 &&
+             data.saplingsCount is int && data.saplingsCount >= 1 && data.saplingsCount <= 100000 &&
+             data.treesPlantedCount is int && data.treesPlantedCount >= 0 && data.treesPlantedCount <= 100000 &&
+             data.status in ['SAPLINGS_PURCHASED', 'PLANTED_AND_VERIFIED'] &&
+             data.saplingPhotoData is string && data.saplingPhotoData.size() >= 5 && data.saplingPhotoData.size() <= 220000 &&
+             (!('plantedPhotoData' in data) || (data.plantedPhotoData is string && data.plantedPhotoData.size() >= 5 && data.plantedPhotoData.size() <= 220000)) &&
+             data.totalAllocatedRupees is int && data.totalAllocatedRupees >= 0 && data.totalAllocatedRupees <= 100000000 &&
+             data.verificationCount is int && data.verificationCount >= 0 && data.verificationCount <= 1000000 &&
+             data.visibility == 'PUBLIC' &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidExpense(data) {
+      return data.adminId is string && data.adminId.size() >= 1 && data.adminId.size() <= 128 &&
+             data.adminName is string && data.adminName.size() >= 2 && data.adminName.size() <= 80 &&
+             isValidId(data.plantationId) &&
+             data.driveTitle is string && data.driveTitle.size() >= 3 && data.driveTitle.size() <= 100 &&
+             data.amountRupees is int && data.amountRupees >= 1 && data.amountRupees <= 100000000 &&
+             data.purposeCategory in ['SAPLING_PURCHASE', 'SOIL_AND_COMPOST', 'IRRIGATION_SETUP', 'PLANTING_CONTRACTOR', 'TREE_GUARDS'] &&
+             data.purposeDescription is string && data.purposeDescription.size() >= 5 && data.purposeDescription.size() <= 300 &&
+             data.vendorName is string && data.vendorName.size() >= 2 && data.vendorName.size() <= 100 &&
+             // Rule: No donated money should be transferred to personal accounts
+             data.payeeCategory in ['REGISTERED_NURSERY', 'FORESTRY_SUPPLIER', 'MUNICIPAL_TRUST', 'PLANTATION_COOP'] &&
+             data.qrPayload is string && data.qrPayload.size() >= 8 && data.qrPayload.size() <= 500 &&
+             data.qrVerified == true &&
+             data.billNumber is string && data.billNumber.size() >= 3 && data.billNumber.size() <= 60 &&
+             data.receiptPhotoData is string && data.receiptPhotoData.size() >= 5 && data.receiptPhotoData.size() <= 220000 &&
+             data.visibility == 'PUBLIC' &&
+             data.createdAt is timestamp && data.createdAt <= request.time;
+    }
+
+    function isValidVerification(data) {
+      return isValidId(data.plantationId) &&
+             data.donorId is string && data.donorId.size() >= 1 && data.donorId.size() <= 128 &&
+             data.donorName is string && data.donorName.size() >= 2 && data.donorName.size() <= 80 &&
+             data.comment is string && data.comment.size() >= 3 && data.comment.size() <= 200 &&
+             data.visibility == 'PUBLIC' &&
+             data.createdAt is timestamp && data.createdAt <= request.time;
+    }
+
+    // --- Collection Rules ---
+
+    match /users/{userId} {
+      allow get: if isSignedIn() && isValidId(userId) && (request.auth.uid == userId || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isSignedIn() &&
+                       isValidId(userId) &&
+                       request.auth.uid == userId &&
+                       incoming().userId == request.auth.uid &&
+                       incoming().keys().hasAll(['userId', 'displayName', 'accountType', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'displayName', 'accountType', 'companyName', 'csrRegNumber', 'createdAt', 'updatedAt']) &&
+                       isValidUserProfile(incoming());
+      allow update: if isSignedIn() &&
+                       isValidId(userId) &&
+                       request.auth.uid == userId &&
+                       isValidUserProfile(incoming()) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'accountType', 'companyName', 'csrRegNumber', 'updatedAt']);
+      allow delete: if false;
+    }
+
+    match /admins/{adminUid} {
+      allow get: if isSignedIn() && isValidId(adminUid) && (request.auth.uid == adminUid || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isAdmin() &&
+                       isValidId(adminUid) &&
+                       incoming().keys().hasAll(['uid', 'label', 'grantedBy', 'createdAt']) &&
+                       incoming().keys().hasOnly(['uid', 'label', 'grantedBy', 'createdAt']) &&
+                       incoming().grantedBy == request.auth.uid &&
+                       isValidAdminRecord(incoming(), adminUid);
+      allow update, delete: if false;
+    }
+
+    match /donations/{donationId} {
+      allow get: if isSignedIn() && isValidId(donationId) && (existing().donorId == request.auth.uid || existing().visibility == 'PUBLIC' || isAdmin());
+      allow list: if isSignedIn() && (existing().donorId == request.auth.uid || existing().visibility == 'PUBLIC' || isAdmin());
+      allow create: if isSignedIn() &&
+                       isValidId(donationId) &&
+                       incoming().donorId == request.auth.uid &&
+                       incoming().keys().hasAll(['donorId', 'donorDisplayName', 'donorType', 'amountRupees', 'treesFunded', 'paymentMethod', 'transactionId', 'campaignTitle', 'visibility', 'createdAt']) &&
+                       incoming().keys().hasOnly(['donorId', 'donorDisplayName', 'donorType', 'companyName', 'amountRupees', 'treesFunded', 'paymentMethod', 'transactionId', 'campaignTitle', 'note', 'visibility', 'createdAt']) &&
+                       isValidDonation(incoming());
+      allow update, delete: if false;
+    }
+
+    match /plantations/{plantationId} {
+      allow get: if isSignedIn() && isValidId(plantationId) && (existing().visibility == 'PUBLIC' || isAdmin());
+      allow list: if isSignedIn() && (existing().visibility == 'PUBLIC' || isAdmin());
+      allow create: if isAdmin() &&
+                       isValidId(plantationId) &&
+                       incoming().adminId == request.auth.uid &&
+                       incoming().keys().hasAll(['adminId', 'adminName', 'driveTitle', 'speciesName', 'siteLocation', 'saplingsCount', 'treesPlantedCount', 'status', 'saplingPhotoData', 'totalAllocatedRupees', 'verificationCount', 'visibility', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['adminId', 'adminName', 'driveTitle', 'speciesName', 'siteLocation', 'saplingsCount', 'treesPlantedCount', 'status', 'saplingPhotoData', 'plantedPhotoData', 'totalAllocatedRupees', 'verificationCount', 'visibility', 'createdAt', 'updatedAt']) &&
+                       isValidPlantation(incoming());
+      allow update: if isSignedIn() &&
+                       isValidId(plantationId) &&
+                       isValidPlantation(incoming()) &&
+                       incoming().adminId == existing().adminId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().visibility == existing().visibility &&
+                       (
+                         (isAdmin() && incoming().diff(existing()).affectedKeys().hasOnly(['treesPlantedCount', 'status', 'saplingPhotoData', 'plantedPhotoData', 'totalAllocatedRupees', 'updatedAt'])) ||
+                         (incoming().diff(existing()).affectedKeys().hasOnly(['verificationCount', 'updatedAt']) &&
+                          incoming().verificationCount == existing().verificationCount + 1 &&
+                          existing().status == 'PLANTED_AND_VERIFIED' &&
+                          existsAfter(/databases/$(database)/documents/verifications/$(plantationId + '_' + request.auth.uid)))
+                       );
+      allow delete: if false;
+    }
+
+    match /expenses/{expenseId} {
+      allow get: if isSignedIn() && isValidId(expenseId) && (existing().visibility == 'PUBLIC' || isAdmin());
+      allow list: if isSignedIn() && (existing().visibility == 'PUBLIC' || isAdmin());
+      allow create: if isAdmin() &&
+                       isValidId(expenseId) &&
+                       incoming().adminId == request.auth.uid &&
+                       incoming().keys().hasAll(['adminId', 'adminName', 'plantationId', 'driveTitle', 'amountRupees', 'purposeCategory', 'purposeDescription', 'vendorName', 'payeeCategory', 'qrPayload', 'qrVerified', 'billNumber', 'receiptPhotoData', 'visibility', 'createdAt']) &&
+                       incoming().keys().hasOnly(['adminId', 'adminName', 'plantationId', 'driveTitle', 'amountRupees', 'purposeCategory', 'purposeDescription', 'vendorName', 'payeeCategory', 'qrPayload', 'qrVerified', 'billNumber', 'receiptPhotoData', 'visibility', 'createdAt']) &&
+                       isValidExpense(incoming()) &&
+                       exists(/databases/$(database)/documents/plantations/$(incoming().plantationId));
+      allow update, delete: if false;
+    }
+
+    match /verifications/{verificationId} {
+      allow get: if isSignedIn() && isValidId(verificationId) && (existing().donorId == request.auth.uid || existing().visibility == 'PUBLIC' || isAdmin());
+      allow list: if isSignedIn() && (existing().donorId == request.auth.uid || existing().visibility == 'PUBLIC' || isAdmin());
+      allow create: if isSignedIn() &&
+                       isValidId(verificationId) &&
+                       verificationId == (incoming().plantationId + '_' + request.auth.uid) &&
+                       incoming().donorId == request.auth.uid &&
+                       incoming().keys().hasAll(['plantationId', 'donorId', 'donorName', 'comment', 'visibility', 'createdAt']) &&
+                       incoming().keys().hasOnly(['plantationId', 'donorId', 'donorName', 'comment', 'visibility', 'createdAt']) &&
+                       isValidVerification(incoming()) &&
+                       exists(/databases/$(database)/documents/plantations/$(incoming().plantationId));
+      allow update, delete: if false;
+    }
+  }
+}

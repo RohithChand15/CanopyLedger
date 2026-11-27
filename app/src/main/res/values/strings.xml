@@ -1,0 +1,14 @@
+<resources>
+    <string name="app_name">CanopyLedger</string>
+    <string name="tagline">Every Rupee Tracked. Every Tree Verified.</string>
+    <string name="sign_in_headline">Transparent Tree Plantation Ledger</string>
+    <string name="sign_in_subtitle">Support verified reforestation drives as an individual or corporate CSR partner, inspect QR-audited expenses, and verify planted tree photos in real time.</string>
+    <string name="sign_in_google">Sign in with Google</string>
+    <string name="nav_donor">Donor</string>
+    <string name="nav_company">Company</string>
+    <string name="nav_trees">Trees</string>
+    <string name="nav_ledger">Ledger</string>
+    <string name="nav_admin">Admin</string>
+    <string name="rule_no_personal_accounts">Strict Audit Rule: Zero funds are ever routed to personal accounts. All payouts require QR verification, purpose, and bill proof.</string>
+    <string name="error_camera_permission_denied">Camera permission is needed to scan vendor QR codes live. You can also scan a QR code from your photo gallery.</string>
+</resources>
